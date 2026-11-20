@@ -141,6 +141,7 @@ pub fn read(chapter: u32, source: &ChapterSource) -> Result<Vec<Para>, String> {
                         .replace_all(block, "")
                         .replace("**", "")
                         .replace("__", "")
+                        .replace('*', "")
                         .trim()
                         .to_string();
                     if prose.is_empty() {

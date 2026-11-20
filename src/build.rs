@@ -17,6 +17,7 @@
 //!     for terminal/output transcripts.
 //!   - **bold**: "CS - Keyword", for a key term. __text__: "CS - Screentext",
 //!     for text the reader sees on screen (a button, a dialog, a menu).
+//!     *text*: "CS - Italic", for a chapter or heading named in the prose.
 //!     `code`: "CS - InlineCode".
 //!   - A block whose every line starts "> ": one "QS - Quote [PACKT]"
 //!     paragraph, lines joined with spaces (tickets, memos, testimonials).
@@ -98,7 +99,7 @@ static FILENAME_RE: LazyLock<Regex> =
 static CODE_FENCE_RE: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"(?s)```([a-zA-Z0-9_+-]*)\n(.*?)\n```").unwrap());
 static TOKEN_RE: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r"\[[^\]]+\]\(https?://[^)\s]+\)|\*\*[^*]+\*\*|__[^_]+__|`[^`]+`").unwrap()
+    Regex::new(r"\[[^\]]+\]\(https?://[^)\s]+\)|\*\*[^*]+\*\*|\*[^*\s`][^*`]*\*|__[^_]+__|`[^`]+`").unwrap()
 });
 /// `[text](url)`: a link. The text may be one `code` span.
 static LINK_RE: LazyLock<Regex> =
@@ -593,6 +594,7 @@ impl Builder {
     fn formatted(&mut self, style: &str, text: &str) -> Result<usize, String> {
         let (keyword, code) = (self.style("CS - Keyword")?, self.style("CS - InlineCode")?);
         let screen = self.style("CS - Screentext")?;
+        let italic = self.style("CS - Italic")?;
         let mut pieces: Vec<(&str, Option<(u32, String)>)> = Vec::new();
         let mut pos = 0;
         for m in crate::cite::MARKER_RE.captures_iter(text) {
@@ -665,6 +667,8 @@ impl Builder {
                     run(&tok[2..tok.len() - 2], Some(&screen), &mut runs);
                 } else if tok.starts_with("**") {
                     run(&tok[2..tok.len() - 2], Some(&keyword), &mut runs);
+                } else if tok.starts_with('*') {
+                    run(&tok[1..tok.len() - 1], Some(&italic), &mut runs);
                 } else {
                     run(&tok[1..tok.len() - 1], Some(&code), &mut runs);
                 }
