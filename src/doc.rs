@@ -747,6 +747,23 @@ pub fn read(path: &Path) -> Result<Chapter, String> {
             });
         }
 
+        let code_ref = (p
+            .find_all("w:bookmarkStart")
+            .iter()
+            .any(|b| b.attr("w:name").is_some_and(crate::coderef::is_bookmark))
+            || crate::coderef::is_line(&accepted))
+        .then(|| {
+            p.find_all("w:hyperlink")
+                .first()
+                .and_then(|h| h.attr("r:id"))
+                .and_then(|id| rels.get(id).cloned())
+                .or_else(|| {
+                    let instr: String =
+                        p.find_all("w:instrText").iter().map(|t| t.inner_text()).collect();
+                    crate::coderef::field_target(&instr)
+                })
+        })
+        .flatten();
         paragraphs.push(Paragraph {
             n,
             style: style_display(&styles, &style_of(p)),
@@ -756,17 +773,7 @@ pub fn read(path: &Path) -> Result<Chapter, String> {
             prose: strip_objects(&scan.prose),
             index,
             cites: scan.cites,
-            code_ref: p
-                .find_all("w:bookmarkStart")
-                .iter()
-                .any(|b| b.attr("w:name").is_some_and(crate::coderef::is_bookmark))
-                .then(|| {
-                    p.find_all("w:hyperlink")
-                        .first()
-                        .and_then(|h| h.attr("r:id"))
-                        .and_then(|id| rels.get(id).cloned())
-                })
-                .flatten(),
+            code_ref,
             has_image: scan.has_image,
         });
     }

@@ -801,13 +801,12 @@ impl Builder {
             paragraph: self.style("P0 - Paragraph")?,
             url: self.style("CS - URL [PACKT]")?,
         };
-        let short = crate::coderef::printed(&self.short_base, &label);
+        let short = crate::coderef::repo_path(url);
         let bookmark = (
             self.code_refs.to_string(),
             format!("coderef{}", self.code_refs),
         );
         let xml = crate::coderef::paragraph_xml(
-            &label,
             &short,
             &rid,
             (&bookmark.0, &bookmark.1),
@@ -820,7 +819,7 @@ impl Builder {
             keep_next: false,
             num_id: None,
             runs: String::new(),
-            text: format!("Code {label} · {short}"),
+            text: short,
         });
         Ok(())
     }

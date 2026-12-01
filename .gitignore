@@ -1,0 +1,4 @@
+target/
+.symposium/
+.claude/
+.opencode/

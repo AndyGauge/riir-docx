@@ -1292,9 +1292,8 @@ impl Editable {
                 date,
                 ids: [self.new_id(), self.new_id(), self.new_id()],
             };
-            let short = crate::coderef::printed(short_base, &label);
+            let short = crate::coderef::repo_path(url);
             let xml = crate::coderef::paragraph_xml(
-                &label,
                 &short,
                 &rid,
                 (&bm, &format!("coderef{}", k + 1)),
@@ -1345,6 +1344,10 @@ impl Editable {
     ) -> Result<Vec<(String, String)>, String> {
         let mut changes = Vec::new();
         let mut k = 0;
+        let targets: Vec<(String, String)> = xml::parse(&self.rels)?
+            .children()
+            .filter_map(|r| Some((r.attr("Id")?.to_string(), r.attr("Target")?.to_string())))
+            .collect();
         let body = self.body_mut()?;
         let paths = paragraph_paths(body);
         let mut todo = Vec::new();
@@ -1359,23 +1362,27 @@ impl Editable {
             }
             let label = crate::coderef::label(chapter, k);
             k += 1;
-            let want = format!(
-                "Code {label} · {}",
-                crate::coderef::printed(short_base, &label)
-            );
+            let url = p
+                .find_all("w:hyperlink")
+                .first()
+                .and_then(|h| h.attr("r:id"))
+                .and_then(|id| targets.iter().find(|(i, _)| i == id))
+                .map(|(_, t)| t.clone())
+                .unwrap_or_default();
+            let want = crate::coderef::repo_path(&url);
             let have: String = units(p).iter().map(|u| u.text.as_str()).collect();
             if have != want {
-                todo.push((path, label, have, want));
+                todo.push((path, label, have, want, url));
             }
         }
-        for (path, label, have, want) in todo {
-            let short = crate::coderef::printed(short_base, &label);
+        for (path, label, have, want, url) in todo {
+            let short = crate::coderef::repo_path(&url);
             let pending = {
                 let body = self.body_mut()?;
                 let p = get_mut(body, &path);
                 p.path("w:pPr/w:rPr/w:ins").is_some()
             };
-            let (a, b) = (self.new_id(), self.new_id());
+            let b = self.new_id();
             let ins = |id: &str, inner: Node| El {
                 name: "w:ins".into(),
                 attrs: vec![
@@ -1394,10 +1401,6 @@ impl Editable {
                     .unwrap_or("CS-URLPACKT")
                     .to_string()
             };
-            let label_run = El::new("w:r", &[]).with(Node::El(
-                El::new("w:t", &[("xml:space", "preserve")])
-                    .with(Node::Text(format!("Code {label} · "))),
-            ));
             let link_run = El::new("w:r", &[])
                 .with(Node::El(El::new("w:rPr", &[]).with(Node::El(El::new(
                     "w:rStyle",
@@ -1449,10 +1452,7 @@ impl Editable {
                         kids: vec![Node::El(to_deleted(&r))],
                     })),
                     Node::El(r) if r.name == "w:ins" || r.name == "w:r" => {}
-                    Node::El(e) if e.name == "w:bookmarkStart" => {
-                        kids.push(Node::El(e));
-                        kids.push(Node::El(ins(&a, Node::El(label_run.clone()))));
-                    }
+                    Node::El(e) if e.name == "w:bookmarkStart" => kids.push(Node::El(e)),
                     other => kids.push(other),
                 }
             }
